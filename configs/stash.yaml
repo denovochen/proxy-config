@@ -1,0 +1,303 @@
+# @author denovochen
+# Routing logic: ACL4SSR + MetaCubeX + blackmatrix7 + VPSDance/ai-proxy-rules
+# Subscription credentials never leave this device.
+# Stash Mac settings: Enhanced Mode ON; Only Tunnel Proxy ON;
+# Optimistic DNS Cache ON; Concurrent Connections ON;
+# Tunnel IPv6 Routing ON when macOS has an active IPv6 connection.
+mixed-port: 7890
+allow-lan: false
+mode: rule
+log-level: warning
+ipv6: false
+dns:
+  enable: true
+  ipv6: false
+  enhanced-mode: fake-ip
+  fake-ip-range: 198.18.0.1/16
+  fake-ip-filter:
+    - "*.lan"
+    - "+.local"
+    - "+.msftconnecttest.com"
+    - "+.msftncsi.com"
+  default-nameserver:
+    - 223.5.5.5
+    - 119.29.29.29
+  proxy-server-nameserver:
+    - https://dns.alidns.com/dns-query
+    - https://doh.pub/dns-query
+  nameserver:
+    - https://dns.alidns.com/dns-query
+    - https://doh.pub/dns-query
+  fallback:
+    - https://1.1.1.1/dns-query
+    - https://dns.google/dns-query
+  fallback-filter:
+    geoip: true
+    geoip-code: CN
+    ipcidr:
+      - 240.0.0.0/4
+      - 0.0.0.0/32
+      - 127.0.0.1/32
+proxies: []
+proxy-providers:
+  sub:
+    type: http
+    url: "__STASH_SUBSCRIPTION_URL__"
+    interval: 48000
+    path: ./providers/sub.yaml
+    health-check:
+      enable: true
+      interval: 7200
+      url: https://www.gstatic.com/generate_204
+# PROXY and AUTO use all subscribed nodes; AP contains AP nodes only.
+# Speedtest uses the same choices as the catchall group.
+# AI and Claude list PROXY plus dm/oracle nodes; no DIRECT, AP or AUTO entries.
+# Icons: Koolson/Qure (listed by ddgksf2013; also mirrored by blackmatrix7).
+# Claude icon: zuluion/Qure; Bitcoin icon: homarr-labs/dashboard-icons.
+proxy-groups:
+- name: AUTO
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Auto.png
+  type: url-test
+  use:
+  - sub
+  url: https://www.gstatic.com/generate_204
+  interval: 3600
+  tolerance: 150
+  lazy: true
+- name: PROXY
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Proxy.png
+  type: select
+  use:
+  - sub
+- name: 人工智能
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Bot.png
+  type: select
+  proxies:
+  - PROXY
+  use:
+  - sub
+  filter: "^PROXY$|^\\[(dm|oracle[0-9]*)\\]"
+- name: Claude
+  icon: https://cdn.jsdelivr.net/gh/zuluion/Qure@master/IconSet/Color/Claude.png
+  type: select
+  proxies:
+  - PROXY
+  use:
+  - sub
+  filter: "^PROXY$|^\\[(dm|oracle[0-9]*)\\]"
+- name: 社交媒体
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Telegram.png
+  type: select
+  proxies:
+  - PROXY
+  - AUTO
+  - AP
+- name: 国际媒体
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/ForeignMedia.png
+  type: select
+  proxies:
+  - PROXY
+  - AUTO
+  - AP
+- name: 开发服务
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/GitHub.png
+  type: select
+  proxies:
+  - PROXY
+  - AUTO
+  - AP
+- name: 加密货币
+  icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons@main/png/bitcoin.png
+  type: select
+  proxies:
+  - PROXY
+  - AUTO
+  - AP
+- name: Speedtest
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Speedtest.png
+  type: select
+  proxies:
+  - PROXY
+  - AUTO
+  - AP
+  - DIRECT
+- name: AP
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Airport.png
+  type: select
+  use:
+  - sub
+  filter: "^\\[ap\\]"
+- name: 漏网之鱼
+  icon: https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Final.png
+  type: select
+  proxies:
+  - PROXY
+  - AUTO
+  - AP
+  - DIRECT
+rule-providers:
+  acl4ssr-lan:
+    type: http
+    behavior: classical
+    format: text
+    url: "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/a32b0cb86b8f14deb0599e99c2b29383b0a4ca6a/Clash/LocalAreaNetwork.list"
+    path: ./ruleset/acl4ssr-lan.list
+    interval: 86400
+  acl4ssr-unban:
+    type: http
+    behavior: classical
+    format: text
+    url: "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/a32b0cb86b8f14deb0599e99c2b29383b0a4ca6a/Clash/UnBan.list"
+    path: ./ruleset/acl4ssr-unban.list
+    interval: 86400
+  acl4ssr-google-cn:
+    type: http
+    behavior: classical
+    format: text
+    url: "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/a32b0cb86b8f14deb0599e99c2b29383b0a4ca6a/Clash/GoogleCN.list"
+    path: ./ruleset/acl4ssr-google-cn.list
+    interval: 86400
+  acl4ssr-steam-cn:
+    type: http
+    behavior: classical
+    format: text
+    url: "https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/a32b0cb86b8f14deb0599e99c2b29383b0a4ca6a/Clash/Ruleset/SteamCN.list"
+    path: ./ruleset/acl4ssr-steam-cn.list
+    interval: 86400
+  ai-anthropic:
+    type: http
+    behavior: classical
+    format: text
+    url: https://cdn.jsdelivr.net/gh/VPSDance/ai-proxy-rules@main/rules/stash/anthropic.list
+    path: "./ruleset/ai-anthropic.list"
+    interval: 86400
+  ai-cn:
+    type: http
+    behavior: classical
+    format: text
+    url: https://cdn.jsdelivr.net/gh/VPSDance/ai-proxy-rules@main/rules/stash/cn.list
+    path: "./ruleset/ai-cn.list"
+    interval: 86400
+  ai-global:
+    type: http
+    behavior: classical
+    format: text
+    url: https://cdn.jsdelivr.net/gh/VPSDance/ai-proxy-rules@main/rules/stash/global.list
+    path: "./ruleset/ai-global.list"
+    interval: 86400
+  blackmatrix7-developer:
+    type: http
+    behavior: classical
+    format: yaml
+    url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Developer/Developer.yaml"
+    path: ./ruleset/blackmatrix7-developer.yaml
+    interval: 86400
+  blackmatrix7-github:
+    type: http
+    behavior: classical
+    format: yaml
+    url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/GitHub/GitHub_No_Resolve.yaml"
+    path: ./ruleset/blackmatrix7-github.yaml
+    interval: 86400
+  blackmatrix7-telegram:
+    type: http
+    behavior: classical
+    format: yaml
+    url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Telegram/Telegram_No_Resolve.yaml"
+    path: ./ruleset/blackmatrix7-telegram.yaml
+    interval: 86400
+  blackmatrix7-twitter:
+    type: http
+    behavior: classical
+    format: yaml
+    url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Twitter/Twitter_No_Resolve.yaml"
+    path: ./ruleset/blackmatrix7-twitter.yaml
+    interval: 86400
+  blackmatrix7-whatsapp:
+    type: http
+    behavior: classical
+    format: yaml
+    url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Whatsapp/Whatsapp_No_Resolve.yaml"
+    path: ./ruleset/blackmatrix7-whatsapp.yaml
+    interval: 86400
+  blackmatrix7-instagram:
+    type: http
+    behavior: classical
+    format: yaml
+    url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Instagram/Instagram_No_Resolve.yaml"
+    path: ./ruleset/blackmatrix7-instagram.yaml
+    interval: 86400
+  blackmatrix7-facebook:
+    type: http
+    behavior: classical
+    format: yaml
+    url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Facebook/Facebook_No_Resolve.yaml"
+    path: ./ruleset/blackmatrix7-facebook.yaml
+    interval: 86400
+  blackmatrix7-youtube:
+    type: http
+    behavior: classical
+    format: yaml
+    url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/YouTube/YouTube_No_Resolve.yaml"
+    path: ./ruleset/blackmatrix7-youtube.yaml
+    interval: 86400
+  blackmatrix7-spotify:
+    type: http
+    behavior: classical
+    format: yaml
+    url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Spotify/Spotify_No_Resolve.yaml"
+    path: ./ruleset/blackmatrix7-spotify.yaml
+    interval: 86400
+  blackmatrix7-cryptocurrency:
+    type: http
+    behavior: classical
+    format: yaml
+    url: "https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Clash/Cryptocurrency/Cryptocurrency_No_Resolve.yaml"
+    path: ./ruleset/blackmatrix7-cryptocurrency.yaml
+    interval: 86400
+  metacubex-cn:
+    type: http
+    behavior: domain
+    format: mrs
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/cn.mrs"
+    path: ./ruleset/metacubex-cn.mrs
+    interval: 86400
+  metacubex-cn-ip:
+    type: http
+    behavior: ipcidr
+    format: mrs
+    url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/cn.mrs"
+    path: ./ruleset/metacubex-cn-ip.mrs
+    interval: 86400
+rules:
+  - RULE-SET,acl4ssr-lan,DIRECT
+  # Speedtest service domains from Runestone_V2; before general rule sets.
+  - DOMAIN-SUFFIX,speedtest.net,Speedtest
+  - DOMAIN-SUFFIX,speedtest.com,Speedtest
+  - DOMAIN-SUFFIX,ookla.com,Speedtest
+  - DOMAIN-SUFFIX,ooklaserver.net,Speedtest
+  - DOMAIN-SUFFIX,ookla.net,Speedtest
+  - DOMAIN-SUFFIX,speedtestcustom.com,Speedtest
+  - RULE-SET,acl4ssr-unban,DIRECT
+  - RULE-SET,acl4ssr-google-cn,DIRECT
+  - RULE-SET,acl4ssr-steam-cn,DIRECT
+  # AI: Anthropic/Claude first, China AI direct, remaining global AI last.
+  - RULE-SET,ai-anthropic,Claude
+  - RULE-SET,ai-cn,DIRECT
+  - RULE-SET,ai-global,人工智能
+  - RULE-SET,blackmatrix7-developer,开发服务
+  - RULE-SET,blackmatrix7-github,开发服务
+  - RULE-SET,blackmatrix7-telegram,国际媒体
+  # 保留当前 ACL4SSR Telegram.list 独有的两个网段。
+  - IP-CIDR,95.161.64.0/20,国际媒体,no-resolve
+  - RULE-SET,blackmatrix7-twitter,社交媒体
+  - RULE-SET,blackmatrix7-whatsapp,社交媒体
+  - RULE-SET,blackmatrix7-instagram,社交媒体
+  - RULE-SET,blackmatrix7-facebook,社交媒体
+  - RULE-SET,blackmatrix7-youtube,国际媒体
+  - RULE-SET,blackmatrix7-spotify,国际媒体
+  - RULE-SET,blackmatrix7-cryptocurrency,加密货币
+  - RULE-SET,metacubex-cn,DIRECT
+  - RULE-SET,metacubex-cn-ip,DIRECT,no-resolve
+  - GEOIP,CN,DIRECT,no-resolve
+  - MATCH,漏网之鱼
