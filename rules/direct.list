@@ -3,10 +3,29 @@
 # 说明：
 #   - 仅放日常业务域名（DOMAIN / DOMAIN-SUFFIX），不写策略名。
 #   - 本机回环（localhost / 127.0.0.0/8 / ::1）与 Tailscale 底层规则保留在各端本地配置中。
+#   - LIBVIO / 厂长资源区块由 scripts/update_direct_rules.py 每日自动维护，勿手动编辑。
+
 # 个人常用站点
 DOMAIN-SUFFIX,lumenvids.com
 DOMAIN-SUFFIX,lumen.ax
 
 # 在线影视主站（如后续播放切片仍走代理，再按实测补入对应视频 CDN 域名）
+# >>> AUTO-MAINTAINED: LIBVIO >>>
+# 来源: https://libviogroup.github.io/（每日自动更新，勿手动编辑本区块）
+DOMAIN-SUFFIX,libfabu.com
+DOMAIN-SUFFIX,libvio.app
+DOMAIN-SUFFIX,libvio.host
+DOMAIN-SUFFIX,libvio.to
+DOMAIN-SUFFIX,libviobd.com
+DOMAIN-SUFFIX,libviofabu.com
+DOMAIN-SUFFIX,libviogroup.github.io
+# <<< AUTO-MAINTAINED: LIBVIO <<<
+
+# >>> AUTO-MAINTAINED: 厂长资源 >>>
+# 来源: https://cz01.vip/ + https://cz01.tv/（每日自动更新，勿手动编辑本区块）
+DOMAIN-SUFFIX,4kcz.com
+DOMAIN-SUFFIX,cz01.tv
+DOMAIN-SUFFIX,cz01.vip
 DOMAIN-SUFFIX,cz4k.com
-DOMAIN-SUFFIX,libvio.io
+DOMAIN-SUFFIX,czzy.top
+# <<< AUTO-MAINTAINED: 厂长资源 <<<
