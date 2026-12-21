@@ -3,5 +3,10 @@
 # 说明：
 #   - 仅放日常业务域名（DOMAIN / DOMAIN-SUFFIX），不写策略名。
 #   - 本机回环（localhost / 127.0.0.0/8 / ::1）与 Tailscale 底层规则保留在各端本地配置中。
+# 个人常用站点
 DOMAIN-SUFFIX,lumenvids.com
 DOMAIN-SUFFIX,lumen.ax
+
+# 在线影视主站（如后续播放切片仍走代理，再按实测补入对应视频 CDN 域名）
+DOMAIN-SUFFIX,cz4k.com
+DOMAIN-SUFFIX,libvio.io
