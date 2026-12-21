@@ -1,0 +1,7 @@
+# 个人自定义直连规则（Surge / Mihomo / Loon 三端通用，standard classical 语法）
+# @author denovochen
+# 说明：
+#   - 仅放日常业务域名（DOMAIN / DOMAIN-SUFFIX），不写策略名。
+#   - 本机回环（localhost / 127.0.0.0/8 / ::1）与 Tailscale 底层规则保留在各端本地配置中。
+DOMAIN-SUFFIX,lumenvids.com
+DOMAIN-SUFFIX,lumen.ax

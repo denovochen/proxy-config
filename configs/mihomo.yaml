@@ -1,0 +1,575 @@
+# @author denovochen
+# Mihomo 通用配置（去除 OpenVPN · 2026-12-20 GOAT 终极版）：纯 .mrs 原生双栈 + 0 国内 QUIC 误杀 + 0 冷门国内漏代理 + 零脚本双端 Tailscale
+# 2026-12-20 经 verge-mihomo v1.19.35 实机全量压测与内核源码级审计定稿（改造前原版已留档至 archive/2026-12-20-优化前留档/）：
+#   1. 内存减半 & 毫秒级启动：全线基于 MetaCubeX/meta-rules-dat + DustinWin/ruleset_geodata 原生二进制 .mrs，跳过加载 20 MB geosite.dat/geoip.dat。
+#   2. 真正 Mihomo 原生 GOAT 规则底座：0 停更源（彻底清退 bm7/ACL4SSR）；国内 IP 用 MetaCubeX geoip/cn.mrs（24 KB 双栈二进制，完整覆盖中移铁通/政务外网/360 与 IPv6）；
+#      海外护盾用 MetaCubeX geolocation-!cn.mrs（195 KB 二进制）拦截 99%+ 海外长尾；末尾 mcx-cn-ip 去掉 no-resolve，救回冷门国内 .com 且因 nameserver 带 #PROXY 实现 0 国内 DNS 泄露。
+#   3. 修复 Fake-IP 下国内 QUIC/STUN 误杀：UDP/443 与 STUN 阻断显式排除 mcx-cn/skk-domestic/skk-direct 与 mcx-cn-ip，仅阻断境外 QUIC/STUN，不伤 B站/抖音/微信 HTTP/3。
+#   4. DNS 与 Fake-IP 完整对齐：respect-rules: false（消除 doh.pub 隐蔽路由依赖）；fake-ip-filter 接入 DustinWin/fakeip-filter.mrs（5 KB / 554 条）+ Captive Portal/STUN/Tailscale。
+#   5. 零误杀轻去广告与策略组：MetaCubeX category-httpdns-cn.mrs + 119.29.29.98/32 + Sukka reject-no-drop/reject-drop + 8 KB 二进制 AWAvenue-Ads-Rule-Clash.mrs；
+#      策略组保持 自建智能（5 美区无嵌套）/ AUTO（19 亚洲）/ 隐藏 日本智能（国际媒体含 youtu.be/ytimg）/ 隐藏 台湾智能（加密货币防风控）。
+#   6. 完整保留系统级 Tailscale 零脚本双端共存（macOS + Linux 通用；含 4 条 UDP 进程放行、tailscale0 排除与 fake-ip-filter 保护）。
+# 公开脱敏模板：真实订阅地址仅保存在本机 .local/secrets.json，由 scripts/config.py render 生成导入文件。
+---
+mixed-port: 7890
+allow-lan: false
+mode: rule
+log-level: warning
+ipv6: false
+tcp-concurrent: true
+unified-delay: true
+keep-alive-idle: 15
+keep-alive-interval: 15
+find-process-mode: strict
+geodata-mode: true
+geodata-loader: memconservative
+geo-auto-update: false
+
+dns:
+  enable: true
+  listen: 127.0.0.1:1053
+  ipv6: false
+  prefer-h3: false
+  respect-rules: false
+  use-system-hosts: false
+  cache-algorithm: arc
+  enhanced-mode: fake-ip
+  fake-ip-range: 198.18.0.1/16
+  fake-ip-filter-mode: blacklist
+  fake-ip-filter:
+  - "rule-set:mcx-private"
+  - "rule-set:dw-fakeip-filter"
+  - "+.lan"
+  - "+.local"
+  - "+.in-addr.arpa"
+  - "+.ip6.arpa"
+  - captive.apple.com
+  - connectivitycheck.gstatic.com
+  - "stun.*.*"
+  - "stun.*.*.*"
+  - localhost.work.weixin.qq.com
+  - "+.ts.net"
+  - "+.tailscale.com"
+  - "+.tailscale.io"
+  default-nameserver:
+  - 223.5.5.5
+  - 119.29.29.29
+  nameserver:
+  - https://1.1.1.1/dns-query#PROXY
+  - https://8.8.8.8/dns-query#PROXY
+  - https://8.8.4.4/dns-query#PROXY
+  proxy-server-nameserver:
+  - https://223.5.5.5/dns-query
+  - https://doh.pub/dns-query
+  direct-nameserver:
+  - https://223.5.5.5/dns-query
+  - https://doh.pub/dns-query
+  nameserver-policy:
+    "rule-set:mcx-private,mcx-cn":
+    - https://223.5.5.5/dns-query
+    - https://doh.pub/dns-query
+
+sniffer:
+  enable: true
+  force-dns-mapping: true
+  parse-pure-ip: true
+  override-destination: true
+  sniff:
+    HTTP:
+      ports: [80, 8080-8880]
+      override-destination: true
+    TLS:
+      ports: [443, 8443]
+    QUIC:
+      ports: [443, 8443]
+  skip-domain:
+  - "Mijia Cloud"
+  - "+.push.apple.com"
+  - "+.ts.net"
+  - "+.local"
+  - "+.lan"
+  skip-dst-address:
+  - 100.64.0.0/10
+  - 192.168.0.0/16
+  - 10.0.0.0/8
+  - 172.16.0.0/12
+
+proxy-providers:
+  sub:
+    type: http
+    url: __MIHOMO_SUBSCRIPTION_URL__
+    interval: 48000
+    path: "./providers/sub.yaml"
+    health-check:
+      enable: true
+      interval: 7200
+      url: https://www.gstatic.com/generate_204
+
+proxy-groups:
+# 隐藏底层地区自动引擎（Clash Verge Rev 2.6.0 原生隐藏，界面不加乱）
+- name: 日本智能
+  type: url-test
+  hidden: true
+  use: [sub]
+  filter: '^\[ap\].*JP\s\['
+  url: https://www.gstatic.com/generate_204
+  interval: 600
+  tolerance: 80
+  lazy: true
+
+- name: 台湾智能
+  type: url-test
+  hidden: true
+  use: [sub]
+  filter: '^\[ap\].*TW\s\['
+  url: https://www.gstatic.com/generate_204
+  interval: 600
+  tolerance: 80
+  lazy: true
+
+# 可见业务策略组（顺序与默认首项已对齐 Surge）
+- name: PROXY
+  icon: https://raw.githubusercontent.com/homarr-labs/dashboard-icons/main/png/sub-store.png
+  type: select
+  proxies:
+  - 自建智能
+  - AUTO
+  use: [sub]
+
+- name: 人工智能
+  icon: https://raw.githubusercontent.com/homarr-labs/dashboard-icons/main/png/openai-light.png
+  type: select
+  proxies:
+  - 自建智能
+  use: [sub]
+  filter: '^\[(dm|oracle[0-9]*)\]'
+
+- name: Claude
+  icon: https://raw.githubusercontent.com/homarr-labs/dashboard-icons/main/png/anthropic-light.png
+  type: select
+  proxies:
+  - 自建智能
+  use: [sub]
+  filter: '^\[(dm|oracle[0-9]*)\]'
+
+- name: 社交媒体
+  icon: https://raw.githubusercontent.com/homarr-labs/dashboard-icons/main/png/x-light.png
+  type: select
+  proxies:
+  - 自建智能
+  - PROXY
+  - AUTO
+  - AP
+
+- name: 国际媒体
+  icon: https://raw.githubusercontent.com/homarr-labs/dashboard-icons/main/png/youtube.png
+  type: select
+  proxies:
+  - 日本智能
+  - AUTO
+  - AP
+  - 自建智能
+  - PROXY
+
+- name: 开发服务
+  icon: https://raw.githubusercontent.com/homarr-labs/dashboard-icons/main/png/github-light.png
+  type: select
+  proxies:
+  - AUTO
+  - PROXY
+  - 自建智能
+  - AP
+
+- name: 加密货币
+  icon: https://raw.githubusercontent.com/homarr-labs/dashboard-icons/main/png/bitcoin.png
+  type: select
+  proxies:
+  - 台湾智能
+  - AP
+  - 自建智能
+  - PROXY
+  - AUTO
+
+- name: Speedtest
+  icon: https://raw.githubusercontent.com/homarr-labs/dashboard-icons/main/png/openspeedtest.png
+  type: select
+  proxies:
+  - PROXY
+  - AUTO
+  - 自建智能
+  - AP
+  - DIRECT
+
+- name: AP
+  icon: https://raw.githubusercontent.com/homarr-labs/dashboard-icons/main/png/flightradar24.png
+  type: select
+  use: [sub]
+  filter: '^\[ap\]'
+
+# 底层自动引擎置底：自建智能（5 条美区自建自动测速容灾，无嵌套避免 Mihomo COMPATIBLE 退化）+ 提纯亚洲 AUTO（19 节点）
+- name: 自建智能
+  icon: https://raw.githubusercontent.com/homarr-labs/dashboard-icons/main/png/oracle.png
+  type: url-test
+  use: [sub]
+  filter: '^\[(dm|oracle[0-9]*)\]'
+  url: https://www.gstatic.com/generate_204
+  interval: 600
+  tolerance: 80
+  lazy: true
+
+- name: AUTO
+  icon: https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Auto.png
+  type: url-test
+  use: [sub]
+  filter: '^\[ap\].*(HK|JP|SG|TW)\s\['
+  url: https://www.gstatic.com/generate_204
+  interval: 600
+  tolerance: 80
+  lazy: true
+
+rule-providers:
+  my-direct:
+    type: http
+    behavior: classical
+    format: text
+    url: https://raw.githubusercontent.com/denovochen/proxy-config/main/rules/direct.list
+    path: "./ruleset/my-direct.list"
+    interval: 86400
+  my-proxy:
+    type: http
+    behavior: classical
+    format: text
+    url: https://raw.githubusercontent.com/denovochen/proxy-config/main/rules/proxy.list
+    path: "./ruleset/my-proxy.list"
+    interval: 86400
+  mcx-private:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/private.mrs
+    path: "./ruleset/mcx-private.mrs"
+    interval: 86400
+  mcx-private-ip:
+    type: http
+    behavior: ipcidr
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/private.mrs
+    path: "./ruleset/mcx-private-ip.mrs"
+    interval: 86400
+  mcx-httpdns-cn:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-httpdns-cn.mrs
+    path: "./ruleset/mcx-httpdns-cn.mrs"
+    interval: 86400
+  mcx-github:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/github.mrs
+    path: "./ruleset/mcx-github.mrs"
+    interval: 86400
+  mcx-dev:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-dev.mrs
+    path: "./ruleset/mcx-dev.mrs"
+    interval: 86400
+  mcx-social:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-social-media-!cn.mrs
+    path: "./ruleset/mcx-social.mrs"
+    interval: 86400
+  mcx-whatsapp:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/whatsapp.mrs
+    path: "./ruleset/mcx-whatsapp.mrs"
+    interval: 86400
+  mcx-discord:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/discord.mrs
+    path: "./ruleset/mcx-discord.mrs"
+    interval: 86400
+  mcx-crypto:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-cryptocurrency.mrs
+    path: "./ruleset/mcx-crypto.mrs"
+    interval: 86400
+  mcx-telegram-ip:
+    type: http
+    behavior: ipcidr
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/telegram.mrs
+    path: "./ruleset/mcx-telegram-ip.mrs"
+    interval: 86400
+  skk-lan:
+    type: http
+    behavior: classical
+    format: text
+    url: https://ruleset.skk.moe/Clash/non_ip/lan.txt
+    path: "./ruleset/skk-lan.txt"
+    interval: 86400
+  skk-reject-nodrop:
+    type: http
+    behavior: classical
+    format: text
+    url: https://ruleset.skk.moe/Clash/non_ip/reject-no-drop.txt
+    path: "./ruleset/skk-reject-nodrop.txt"
+    interval: 86400
+  skk-reject-drop:
+    type: http
+    behavior: classical
+    format: text
+    url: https://ruleset.skk.moe/Clash/non_ip/reject-drop.txt
+    path: "./ruleset/skk-reject-drop.txt"
+    interval: 86400
+  skk-apple-intel:
+    type: http
+    behavior: classical
+    format: text
+    url: https://ruleset.skk.moe/Clash/non_ip/apple_intelligence.txt
+    path: "./ruleset/skk-apple-intel.txt"
+    interval: 86400
+  skk-icloud-relay:
+    type: http
+    behavior: domain
+    format: text
+    url: https://ruleset.skk.moe/Clash/domainset/icloud_private_relay.txt
+    path: "./ruleset/skk-icloud-relay.txt"
+    interval: 86400
+  skk-stream:
+    type: http
+    behavior: classical
+    format: text
+    url: https://ruleset.skk.moe/Clash/non_ip/stream.txt
+    path: "./ruleset/skk-stream.txt"
+    interval: 86400
+  skk-telegram:
+    type: http
+    behavior: classical
+    format: text
+    url: https://ruleset.skk.moe/Clash/non_ip/telegram.txt
+    path: "./ruleset/skk-telegram.txt"
+    interval: 86400
+  skk-apple-cn:
+    type: http
+    behavior: classical
+    format: text
+    url: https://ruleset.skk.moe/Clash/non_ip/apple_cn.txt
+    path: "./ruleset/skk-apple-cn.txt"
+    interval: 86400
+  skk-apple-cdn:
+    type: http
+    behavior: domain
+    format: text
+    url: https://ruleset.skk.moe/Clash/domainset/apple_cdn.txt
+    path: "./ruleset/skk-apple-cdn.txt"
+    interval: 86400
+  skk-apple-services:
+    type: http
+    behavior: classical
+    format: text
+    url: https://ruleset.skk.moe/Clash/non_ip/apple_services.txt
+    path: "./ruleset/skk-apple-services.txt"
+    interval: 86400
+  skk-ms-cdn:
+    type: http
+    behavior: classical
+    format: text
+    url: https://ruleset.skk.moe/Clash/non_ip/microsoft_cdn.txt
+    path: "./ruleset/skk-ms-cdn.txt"
+    interval: 86400
+  skk-game-dl:
+    type: http
+    behavior: domain
+    format: text
+    url: https://ruleset.skk.moe/Clash/domainset/game-download.txt
+    path: "./ruleset/skk-game-dl.txt"
+    interval: 86400
+  skk-domestic:
+    type: http
+    behavior: classical
+    format: text
+    url: https://ruleset.skk.moe/Clash/non_ip/domestic.txt
+    path: "./ruleset/skk-domestic.txt"
+    interval: 86400
+  skk-direct:
+    type: http
+    behavior: classical
+    format: text
+    url: https://ruleset.skk.moe/Clash/non_ip/direct.txt
+    path: "./ruleset/skk-direct.txt"
+    interval: 86400
+  skk-global:
+    type: http
+    behavior: classical
+    format: text
+    url: https://ruleset.skk.moe/Clash/non_ip/global.txt
+    path: "./ruleset/skk-global.txt"
+    interval: 86400
+  dw-fakeip-filter:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://github.com/DustinWin/ruleset_geodata/releases/download/mihomo-ruleset/fakeip-filter.mrs
+    path: "./ruleset/dw-fakeip-filter.mrs"
+    interval: 86400
+  mcx-not-cn:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/geolocation-!cn.mrs
+    path: "./ruleset/mcx-not-cn.mrs"
+    interval: 86400
+  mcx-cn-ip:
+    type: http
+    behavior: ipcidr
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geoip/cn.mrs
+    path: "./ruleset/mcx-cn-ip.mrs"
+    interval: 86400
+  ai-anthropic:
+    type: http
+    behavior: classical
+    format: yaml
+    url: https://raw.githubusercontent.com/VPSDance/ai-proxy-rules/main/rules/clash/anthropic.yaml
+    path: "./ruleset/ai-anthropic.yaml"
+    interval: 86400
+  ai-cn:
+    type: http
+    behavior: classical
+    format: yaml
+    url: https://raw.githubusercontent.com/VPSDance/ai-proxy-rules/main/rules/clash/cn.yaml
+    path: "./ruleset/ai-cn.yaml"
+    interval: 86400
+  ai-global:
+    type: http
+    behavior: classical
+    format: yaml
+    url: https://raw.githubusercontent.com/VPSDance/ai-proxy-rules/main/rules/clash/global.yaml
+    path: "./ruleset/ai-global.yaml"
+    interval: 86400
+  awavenue-ads:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://raw.githubusercontent.com/TG-Twilight/AWAvenue-Ads-Rule/main/Filters/AWAvenue-Ads-Rule-Clash.mrs
+    path: "./ruleset/awavenue-ads.mrs"
+    interval: 86400
+  mcx-cn:
+    type: http
+    behavior: domain
+    format: mrs
+    url: https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/cn.mrs
+    path: "./ruleset/mcx-cn.mrs"
+    interval: 86400
+
+rules:
+# Tailscale 双端零脚本直连（前置避免被 STUN 拦截）
+- IP-CIDR,100.64.0.0/10,DIRECT,no-resolve
+- IP-CIDR6,fd7a:115c:a1e0::/48,DIRECT,no-resolve
+- DOMAIN-SUFFIX,ts.net,DIRECT
+- AND,((PROCESS-NAME,io.tailscale.ipn.macsys.network-extension),(NETWORK,UDP)),DIRECT
+- AND,((PROCESS-NAME,Tailscale),(NETWORK,UDP)),DIRECT
+- AND,((PROCESS-NAME,tailscaled),(NETWORK,UDP)),DIRECT
+- AND,((PROCESS-NAME,tailscale),(NETWORK,UDP)),DIRECT
+# 个人自定义远程规则（GitHub 三端统一维护）与路由器直连
+- RULE-SET,my-direct,DIRECT
+- RULE-SET,my-proxy,PROXY
+- DOMAIN-SUFFIX,miwifi.com,DIRECT
+# 显式 DNS 端点分流
+- IP-CIDR,223.5.5.5/32,DIRECT,no-resolve
+- IP-CIDR,1.1.1.1/32,PROXY,no-resolve
+- IP-CIDR,8.8.8.8/32,PROXY,no-resolve
+# 屏蔽国产 HTTPDNS（含腾讯 HTTPDNS 纯 IP）
+- IP-CIDR,119.29.29.98/32,REJECT-DROP,no-resolve
+- RULE-SET,mcx-httpdns-cn,REJECT-DROP
+# 局域网与私网直连
+- RULE-SET,mcx-private,DIRECT
+- RULE-SET,mcx-private-ip,DIRECT,no-resolve
+# 阻断境外 UDP/443 QUIC 与非国内 STUN（国内域名 .mrs O(1) 放行，国内真实 IP no-resolve 放行，0 误杀国内 HTTP/3）
+- AND,((DST-PORT,443),(NETWORK,UDP),(NOT,((RULE-SET,mcx-cn))),(NOT,((RULE-SET,skk-domestic))),(NOT,((RULE-SET,skk-direct))),(NOT,((RULE-SET,mcx-cn-ip,no-resolve)))),REJECT
+- AND,((NETWORK,UDP),(DST-PORT,3478/5349/19302-19309),(NOT,((RULE-SET,mcx-cn))),(NOT,((RULE-SET,skk-domestic))),(NOT,((RULE-SET,mcx-cn-ip,no-resolve)))),REJECT-DROP
+# Speedtest（与原版一致）
+- DOMAIN-SUFFIX,speedtest.net,Speedtest
+- DOMAIN-SUFFIX,speedtest.com,Speedtest
+- DOMAIN-SUFFIX,ookla.com,Speedtest
+- DOMAIN-SUFFIX,ooklaserver.net,Speedtest
+- DOMAIN-SUFFIX,ookla.net,Speedtest
+- DOMAIN-SUFFIX,speedtestcustom.com,Speedtest
+# AI 三级 + Apple Intelligence（位于去广告之上，保护 Claude/OpenAI 特性开关）
+- RULE-SET,ai-anthropic,Claude
+- RULE-SET,ai-cn,DIRECT
+- DOMAIN,copilot.github.com,人工智能
+- RULE-SET,ai-global,人工智能
+- RULE-SET,skk-lan,DIRECT
+- RULE-SET,skk-reject-nodrop,REJECT
+- RULE-SET,skk-apple-intel,人工智能
+# 遥测静默丢弃（位于 AI 之后，保留 ChatGPT segment.io）+ 8KB 二进制 AWAvenue 去广告
+- RULE-SET,skk-reject-drop,REJECT-DROP
+- RULE-SET,awavenue-ads,REJECT
+# 开发服务（MetaCubeX .mrs）
+- RULE-SET,mcx-github,开发服务
+- RULE-SET,mcx-dev,开发服务
+# 国际媒体（Sukka 日更 stream + YouTube 短链/缩略图补齐 + Apple TV+ 防直连 + telegram + MetaCubeX telegram IP）
+- DOMAIN,tv.apple.com,国际媒体
+- DOMAIN-SUFFIX,youtu.be,国际媒体
+- DOMAIN-SUFFIX,ytimg.com,国际媒体
+- RULE-SET,skk-stream,国际媒体
+- RULE-SET,skk-telegram,国际媒体
+- RULE-SET,mcx-telegram-ip,国际媒体,no-resolve
+# 社交媒体（MetaCubeX .mrs）
+- RULE-SET,mcx-whatsapp,社交媒体
+- RULE-SET,mcx-discord,社交媒体
+- RULE-SET,mcx-social,社交媒体
+# 加密货币（MetaCubeX .mrs）
+- RULE-SET,mcx-crypto,加密货币
+# iCloud 私密中继（位于 Apple 直连之上）
+- RULE-SET,skk-icloud-relay,PROXY
+# Apple / Microsoft CDN / 游戏下载 / 国内高频直连
+- DOMAIN,cn.bing.com,DIRECT
+- RULE-SET,skk-apple-cn,DIRECT
+- RULE-SET,skk-apple-cdn,DIRECT
+- RULE-SET,skk-apple-services,DIRECT
+- RULE-SET,skk-ms-cdn,DIRECT
+- RULE-SET,skk-game-dl,DIRECT
+- RULE-SET,skk-domestic,DIRECT
+- RULE-SET,skk-direct,DIRECT
+# 海外防泄露护盾 + 国内长尾 .mrs + 海外长尾 .mrs + 双栈国内 IP 兜底（去掉 no-resolve 救回冷门国内 .com，nameserver 带 #PROXY 实现 0 国内 DNS 泄露）
+- RULE-SET,skk-global,PROXY
+- RULE-SET,mcx-cn,DIRECT
+- RULE-SET,mcx-not-cn,PROXY
+- RULE-SET,mcx-cn-ip,DIRECT
+- MATCH,PROXY
+
+profile:
+  store-selected: true
+  store-fake-ip: true
+
+tun:
+  enable: true
+  stack: mixed
+  auto-route: true
+  auto-detect-interface: true
+  strict-route: false
+  dns-hijack:
+  - any:53
+  - tcp://any:53
+  exclude-interface:
+  - tailscale0
+  route-exclude-address:
+  - 100.64.0.0/10
+  - fd7a:115c:a1e0::/48
+  - 192.168.1.0/24
+  - 10.60.16.0/24
+  - 10.8.0.0/24

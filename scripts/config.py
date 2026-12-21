@@ -18,12 +18,15 @@ from urllib.parse import urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 SECRETS = ROOT / ".local" / "secrets.json"
 PROFILES = {
-    "stash.yaml": ("STASH_SUBSCRIPTION_URL",),
+    "surge-mac.conf": ("SURGE_SUBSCRIPTION_URL",),
+    "surge-mac-native-tailscale.conf": ("SURGE_SUBSCRIPTION_URL",),
+    "mihomo.yaml": ("MIHOMO_SUBSCRIPTION_URL",),
     "loon.conf": (
         "LOON_SUBSCRIPTION_URL",
         "LOON_CA_P12",
         "LOON_CA_PASSPHRASE",
     ),
+    "stash.yaml": ("STASH_SUBSCRIPTION_URL",),
 }
 KEYS = {key for keys in PROFILES.values() for key in keys}
 TOKEN = re.compile(r"__([A-Z][A-Z0-9_]+)__")
@@ -31,6 +34,10 @@ COMMON_SECRETS = re.compile(
     r"-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----"
     r"|\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b"
     r"|\b(?:sk-(?:proj-|svcacct-)?[A-Za-z0-9_-]{20,}|xox[baprs]-[A-Za-z0-9-]{20,})\b"
+    r"|\btoken=[A-Za-z0-9_-]{12,}"
+    r"|ca-p12\s*=\s*MII[A-Za-z0-9+/=]{20,}"
+    r"|/Users/(?!<user>|yourname)[A-Za-z0-9._-]+/"
+    r"|\b[A-Za-z0-9._%+-]+@" + r"gmail\.com\b"
 )
 
 

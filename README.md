@@ -1,115 +1,148 @@
-# 代理配置维护
+# 代理配置与个人规则库
 
-本仓库是 Loon、Stash 配置和分流说明的维护来源。后续调整先修改这里的模板和说明，再生成配置并导入客户端。
+本仓库是 **Surge Mac**、**Mihomo（Clash Meta / Clash Verge Rev）**、**Loon iOS** 与 **Stash** 的脱敏配置模板、个人共享分流规则与技术手册的统一维护来源。
 
-GitHub 仓库为私有；仓库内的模板也已脱敏。真实订阅地址、Loon MITM 证书和口令放在本机 `.local/secrets.json`，不提交到 GitHub。
+- **仓库性质**：按 **Public 公开仓库** 标准彻底脱敏维护，三端客户端可直接无鉴权拉取本仓库 `rules/` 下的个人规则文件。
+- **敏感隔离**：真实订阅地址、Loon MITM 证书与口令仅存放在本机 `.local/secrets.json`（Git 忽略，权限 `600`），通过 `scripts/config.py render` 在本地 `.local/generated/` 生成可导入客户端的配置。
 
-## 文件与首次备份
+---
 
-首次备份日期：2026-10-07。
+## 目录结构
 
-| 文件 | 用途 |
+| 路径 | 用途 |
 | --- | --- |
-| `configs/stash.yaml` | Stash 模板，来自现用 `Default.custom.yaml` |
-| `configs/loon.conf` | Loon 模板，来自现用 `塔台-Stash.conf` |
-| `scripts/config.py` | 脱敏检查及本地配置生成命令，仅依赖 Python 3.9+ 标准库 |
+| `rules/direct.list` | 三端共享的个人自定义直连规则（标准 classical 语法，不写策略名） |
+| `rules/proxy.list` | 三端共享的个人自定义强制代理规则（标准 classical 语法，不写策略名） |
+| `configs/surge-mac-native-tailscale.conf` | Surge Mac 6.13+ 模板（方式 B：原生双 Tailscale 并发 + 局域网自动切换） |
+| `configs/surge-mac.conf` | Surge Mac 6.13+ 模板（方式 A：与系统级 Tailscale.app 共存） |
+| `configs/mihomo.yaml` | Mihomo v1.19+（macOS / Linux）纯 `.mrs` 双栈通用模板 |
+| `configs/loon.conf` | Loon iOS 3.5.4+ 轻量化原生模板（50 MB 内存红线 + 原生 Tailscale + 插件） |
+| `configs/stash.yaml` | Stash 兼容备份模板 |
+| `docs/rulesets-goat-guide.md` | 跨端规则源、GOAT 作者与避坑红线手册 |
+| `scripts/config.py` | 脱敏检查（`check`）与本地配置渲染（`render`），仅依赖 Python 3.9+ 标准库 |
 | `secrets.example.json` | 本地敏感字段的空白样例 |
-| `.local/secrets.json` | 本机真实敏感值，Git 忽略，文件权限为 600 |
-| `.local/generated/` | 可导入客户端的生成文件，Git 忽略，文件权限为 600 |
-| `AGENTS.md` | 后续维护时需遵循的约定 |
+| `.local/secrets.json` | 本机真实敏感值（Git 忽略，权限 `600`） |
+| `.local/generated/` | 本地渲染生成的可导入配置文件（Git 忽略，权限 `600`） |
+| `AGENTS.md` | 仓库维护与安全红线约定 |
 
-模板中的 `__字段名__` 是生成工具的占位符，不能直接导入客户端。请导入 `.local/generated/stash.yaml` 或 `.local/generated/loon.conf`。
+> 模板中的 `__字段名__` 是渲染占位符，不能直接导入客户端；请始终导入 `.local/generated/` 下渲染后的文件。
 
-原有配置文件仍可用于客户端；本次仅建立管理来源和脱敏备份。
+---
 
-## 当前分流约定
+## 个人远程规则（三端统一引用）
 
-两份配置均包含 11 个可见策略组，策略选择如下：
+公开仓库后，三端模板均自动按天拉取以下 Raw 地址：
 
-| 策略组 | 选择范围 |
-| --- | --- |
-| `AUTO` | 对订阅节点进行自动测速选择 |
-| `PROXY` | 手动选择订阅节点 |
-| `人工智能`、`Claude` | 保留 `PROXY` 选项，并筛选 dm / oracle 节点 |
-| `社交媒体`、`国际媒体`、`开发服务`、`加密货币` | `PROXY`、`AUTO`、`AP` |
-| `Speedtest`、`漏网之鱼` | `PROXY`、`AUTO`、`AP`、`DIRECT` |
-| `AP` | 筛选 ap 节点 |
+- 直连规则：`https://raw.githubusercontent.com/denovochen/proxy-config/main/rules/direct.list`
+- 强制代理：`https://raw.githubusercontent.com/denovochen/proxy-config/main/rules/proxy.list`
 
-- 国内 AI 走直连；Anthropic 规则集走 `Claude`，其他海外 AI 规则集走 `人工智能`。
-- Speedtest / Ookla 的补充域名走 `Speedtest`。
-- GitHub 等开发站点走 `开发服务`；YouTube、Spotify、Telegram 规则集走 `国际媒体`。
-- 国内域名、国内 IP 和配置中的局域网规则走直连；最终未匹配流量走 `漏网之鱼`。
-- Stash 使用阿里、腾讯 DoH，配置中的代理 IPv6 和 DNS IPv6 均为关闭。客户端的隧道、增强模式等界面设置需要在对应设备上单独维护。
+日常只需编辑 `rules/direct.list` 或 `rules/proxy.list` 并推送到 `main`，三端即可同步生效（或在客户端手动触发一次规则更新）。
 
-当前配置保留的差异：
+**规则编写约束**：
+- 仅写标准 classical 规则且不带策略名（如 `DOMAIN-SUFFIX,example.com`、`DOMAIN,foo.example.com`）；如需写 IP，务必追加 `,no-resolve`。
+- **本机回环**（`localhost`、`*.localhost`、`127.0.0.0/8`、`::1/128`）与 **Tailscale 底层路由**必须保留在各端本地配置中，不放入远程规则，避免依赖外网拉取或被 AI 规则中的 `PROCESS-NAME` 抢占。
 
-| 项目 | Stash | Loon |
+---
+
+## 策略组与分流约定
+
+### 统一图标与核心策略组（Surge / Mihomo / Loon）
+
+图标全线统一使用 [homarr-labs/dashboard-icons](https://github.com/homarr-labs/dashboard-icons)（`raw.githubusercontent.com`），策略组结构与默认策略如下：
+
+| 策略组 | 默认策略 / 类型 | 覆盖范围 |
 | --- | --- | --- |
-| Telegram 补充网段 `95.161.64.0/20` | `国际媒体` | `社交媒体` |
-| 配置格式 | YAML、`proxy-providers`、`RULE-SET` | 原生分节格式、远程订阅、远程规则 |
-| 插件与 MITM | 当前文件未配置 | 保留原有 63 个插件声明，以及 MITM 主机和证书设置 |
+| `PROXY` | 手动选择（默认海外出口，已合并原 `漏网之鱼`） | 兜底海外流量与未命中规则的 `FINAL` |
+| `人工智能` | `自建智能` / `PROXY` + `dm` / `oracle` 节点 | 海外 AI（VPSDance `global`）+ Apple Intelligence |
+| `Claude` | 手动选择（`自建智能` / `AUTO` / 节点池） | Anthropic / Claude 专用规则集 |
+| `社交媒体` | `自建智能`（可选 `PROXY` / `AUTO` / `AP` / 区域智能） | Twitter/X、WhatsApp、Instagram、Facebook（Mihomo/Loon 另含 Discord） |
+| `国际媒体` | `日本智能`（可选 `PROXY` / `AUTO` / `AP` / 区域智能） | Sukka `stream`、YouTube、Apple TV+、Telegram |
+| `开发服务` | `AUTO`（可选 `PROXY` / `AP` / 区域智能） | GitHub、Developer / `category-dev` |
+| `加密货币` | `台湾智能`（可选 `PROXY` / `AUTO` / `AP` / 区域智能） | Bybit + 加密货币交易所 |
+| `Speedtest` | `PROXY`（可选 `AUTO` / `AP` / `DIRECT`） | Speedtest / Ookla 测速 |
+| `AP` | 手动选择（筛选 `ap` 节点） | 指定专用出口 |
+| `公司内网` / `家庭内网` | 仅 Surge 方式 B：`subnet` 自动按局域网网关（`192.168.1.1` / `192.168.31.1`）在 `DIRECT` 与 `TS-Work` / `TS-Home` 间无感切换 | 对应私网段访问 |
+| `自建智能` | `smart`（Surge）/ `url-test`（Mihomo/Loon）筛选 `dm` / `oracle` | 高可用自建节点自动优选 |
 
-这次备份保留上述差异。若后续统一 Telegram 补充网段，需要同时修改模板和本表。Loon 与 Stash 的规则处理方式不同，跨客户端迁移不能只替换文件后缀。
+### 各端内核有意保留的差异
 
-## 在当前机器生成配置
+| 维度 | Surge Mac | Mihomo | Loon iOS |
+| --- | --- | --- | --- |
+| **大规则底座** | `Sukka non_ip` + `Loyalsoldier release/direct.txt`（`DOMAIN-SET` 自动落盘 SQLite） | `MetaCubeX` 二进制 `.mrs` + `Sukka Clash/non_ip` | `Sukka non_ip` + `MetaCubeX classical/*.list` + `Repcz Proxy.list`（控内存 ≤ 50 MB） |
+| **DNS 防泄露** | 末尾 IP/LAN/SYSTEM/GEOIP 规则全线保留 `,no-resolve`，`FINAL,PROXY,dns-failed` | Fake-IP + `DustinWin/fakeip-filter.mrs` + `respect-rules: false` | 前置防泄露海外表 + 末尾 `GEOIP,CN,DIRECT`（278 KB `Country-only-cn-private.mmdb`） |
+| **去广告策略** | 仅保留高频遥测 `reject-drop` + `reject-no-drop` + HTTPDNS（浏览器广告由扩展处理） | `AWAvenue-Ads-Rule-Clash.mrs`（8.5 KB）+ `Sukka reject-drop/no-drop` + `httpdns-cn.mrs` | 通过可莉 `.lpx` 插件处理，不在 `[Remote Rule]` 堆大表 |
+| **Tailscale** | 方式 B 原生双 Tailnet 并发；方式 A 兼容系统级 `Tailscale.app` | 系统级 `Tailscale.app` / `tailscaled` 零脚本双端共存 | Loon 原生 `tailscale` 节点 |
 
-首次建库已保存本机敏感值。进入仓库后执行：
+---
+
+## 本地生成与校验
+
+### 1. 首次在新机器初始化密钥
+
+```bash
+git clone https://github.com/denovochen/proxy-config.git
+cd proxy-config
+git config user.name denovochen
+git config user.email '106468359+denovochen@users.noreply.github.com'
+mkdir -p .local && chmod 700 .local
+cp secrets.example.json .local/secrets.json
+chmod 600 .local/secrets.json
+```
+
+编辑 `.local/secrets.json`，填入 6 个字段（均为单行字符串）：
+
+- `SURGE_SUBSCRIPTION_URL`：Surge 完整订阅地址
+- `MIHOMO_SUBSCRIPTION_URL`：Mihomo / Clash Meta 完整订阅地址
+- `LOON_SUBSCRIPTION_URL`：Loon 完整订阅地址
+- `LOON_CA_P12`：Loon MITM 证书单行 Base64 字符串
+- `LOON_CA_PASSPHRASE`：Loon MITM 证书口令
+- `STASH_SUBSCRIPTION_URL`：Stash 完整订阅地址
+
+### 2. 脱敏检查与本地渲染
 
 ```bash
 python3 scripts/config.py check
 python3 scripts/config.py render
 ```
 
-生成文件位于 `.local/generated/`。将相应文件导入 Loon 或 Stash，然后检查订阅更新、策略组、DNS 和所修改的分流规则。
+渲染产物保存在 `.local/generated/`（权限 `600`）：
+- `.local/generated/surge-mac-native-tailscale.conf`
+- `.local/generated/surge-mac.conf`
+- `.local/generated/mihomo.yaml`
+- `.local/generated/loon.conf`
+- `.local/generated/stash.yaml`
 
-生成工具仅替换四个占位符，不下载订阅、不转换节点、不更改策略。初次生成已验证与两个现用源文件逐字节一致；本次未在客户端重新导入实测。
-
-## 在新机器拉取与恢复
-
-使用有权访问私有仓库的 GitHub 账号：
+### 3. 离线语法校验（可选，本机已安装对应客户端时）
 
 ```bash
-gh auth login
-gh repo clone denovochen/proxy-config
-cd proxy-config
-git config user.name denovochen
-git config user.email '106468359+denovochen@users.noreply.github.com'
-mkdir -p .local
-chmod 700 .local
-cp secrets.example.json .local/secrets.json
-chmod 600 .local/secrets.json
+# Surge 语法校验
+/Applications/Surge.app/Contents/Applications/surge-cli --check .local/generated/surge-mac-native-tailscale.conf
+/Applications/Surge.app/Contents/Applications/surge-cli --check .local/generated/surge-mac.conf
+
+# Mihomo 语法校验（使用临时目录，不污染正在运行的配置）
+TMPM=$(mktemp -d)
+"/Applications/Clash Verge.app/Contents/MacOS/verge-mihomo" -d "$TMPM" -t -f .local/generated/mihomo.yaml
+rm -rf "$TMPM"
 ```
 
-上述复制命令用于尚未配置敏感值的新机器，不要覆盖当前机器已有的 `.local/secrets.json`。
+### 4. 导入到本机客户端常见路径（按需复制）
 
-然后在本机填写四个字段：
+- **Surge Mac**：`~/Library/Application Support/Surge/Profiles/`（注意保留 Surge 本地生成的 `[MITM]` 证书字段）
+- **Clash Verge Rev**：通过界面导入 `.local/generated/mihomo.yaml`，或覆盖对应 profile 文件后重载
+- **Loon iOS（iCloud 同步）**：`~/Library/Mobile Documents/iCloud~com~ruikq~decar/Documents/Configs/Loon.conf`
 
-- `STASH_SUBSCRIPTION_URL`：Stash 当前使用的完整订阅地址。
-- `LOON_SUBSCRIPTION_URL`：Loon 当前使用的完整订阅地址。
-- `LOON_CA_P12`：Loon 配置中的 `ca-p12` 值。
-- `LOON_CA_PASSPHRASE`：Loon 配置中的 `ca-passphrase` 值。
+---
 
-两份订阅地址可能带有不同的目标格式参数，应分别保留。证书值使用配置中已有的单行编码字符串。字段必须与样例一致；缺失、空值或换行会使生成命令立即失败。
+## 日常变更提交检查清单
 
-真实敏感值不随 Git 拉取同步。可从现用客户端、已有私人备份或密码管理器取回，也可以通过受信任的本地方式迁移 `.local/secrets.json`。完成后运行 `check` 和 `render`，导入生成文件。
-
-私有仓库通过 Git / GitHub CLI 拉取。不要把 GitHub 访问令牌写入代理配置，也不要将本地生成文件另传到 Gist。
-
-## 后续修改与更新
-
-1. 执行 `git pull --ff-only`，读取本说明和两份模板。
-2. 在 `configs/` 中修改模板，并同步更新本页的分流约定或差异说明。仅更换订阅或证书时，修改本机 `.local/secrets.json`。
-3. 运行 `python3 scripts/config.py check` 和 `python3 scripts/config.py render`，检查生成结果并按修改范围进行客户端验证。
-4. 检查并提交需要保存的模板、工具和文档：
+1. 修改 `configs/`、`rules/` 或 `docs/`，同步更新 `README.md`。
+2. 运行 `python3 scripts/config.py check` 与 `python3 scripts/config.py render`。
+3. 检查暂存文件与差异，确认无任何订阅链接、Token、证书、个人邮箱或内网隐私信息：
 
 ```bash
-git add configs README.md AGENTS.md scripts secrets.example.json .gitignore
+git status
 python3 scripts/config.py check
 git diff --cached --stat
-git commit -m 'Update proxy configuration'
-git push origin main
 ```
 
-检查命令覆盖工作文件和 Git 暂存内容，确认本机已配置的敏感值没有混入提交，并检查常见私钥 / Token 格式和提交邮箱。新出现的敏感字段仍需人工识别并加入字段映射；检查结果不能保证识别所有种类的隐私。
-
-旧的 Surge / Loon Gist 已在本次整理中删除。这个仓库作为后续维护来源，不再更新旧 Gist。
+> `scripts/config.py check` 会自动检查本机 `.local/secrets.json` 中的全部敏感值、常见私钥/Token/证书/邮箱/绝对路径格式以及 GitHub noreply 提交邮箱；但仍需在提交前人工复核新增注释与文档。
