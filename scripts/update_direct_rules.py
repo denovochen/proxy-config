@@ -20,6 +20,7 @@
 import re
 import sys
 import urllib.request
+from html.parser import HTMLParser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -30,7 +31,9 @@ CZ_SOURCES = ["https://cz01.vip/", "https://cz01.tv/"]
 
 # 页面里出现但不是站点入口的域名（示例、邮箱域等）
 LIBVIO_EXCLUDE = {"libvio.com"}  # 仅为官方联系邮箱 help@libvio.com 的域
-CZ_EXCLUDE = {"baidu.com"}       # 页面文案里的示例域名 www.baidu.com
+CZ_EXCLUDE = {  # 示例域名与页面引用的 CDN，不是站点入口
+    "baidu.com", "cdn.bytedance.com", "npm.elemecdn.com",
+}
 
 # 静态资源后缀，避免把 xxx.js / xxx.png 之类的文件名误判成域名
 FILE_SUFFIXES = {
@@ -80,6 +83,41 @@ def domain_tokens(html):
     return found
 
 
+class VisibleContent(HTMLParser):
+    """只收集 <a href> 与可见文本，忽略 script/style 里的代码。
+
+    厂长页的 JS 里有 this.href、window.location.href、autojump.init
+    之类形似域名的代码片段，全文正则会把它们误判成域名。
+    """
+
+    def __init__(self):
+        super().__init__()
+        self.parts = []
+        self._hidden_depth = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ("script", "style"):
+            self._hidden_depth += 1
+        elif tag == "a":
+            for key, value in attrs:
+                if key == "href" and value:
+                    self.parts.append(value)
+
+    def handle_endtag(self, tag):
+        if tag in ("script", "style") and self._hidden_depth:
+            self._hidden_depth -= 1
+
+    def handle_data(self, data):
+        if not self._hidden_depth:
+            self.parts.append(data)
+
+
+def visible_domain_tokens(html):
+    parser = VisibleContent()
+    parser.feed(html)
+    return domain_tokens(" ".join(parser.parts))
+
+
 def check_sane(name, domains, minimum=2, maximum=20):
     if not (minimum <= len(domains) <= maximum):
         raise ValueError(
@@ -88,10 +126,36 @@ def check_sane(name, domains, minimum=2, maximum=20):
         )
 
 
+def xor_decoded_texts(html):
+    """解码 LIBVIO 发布页内联 JS 里 XOR 编码的字符串。
+
+    页面入口域名全部以 xorDecode('0,31,80,...', _K) 形式存放
+    （逗号分隔的十进制字符码，逐字与 key 循环 XOR），
+    HTML 明文里只有注释中的个别域名，必须解码才能拿全。
+    key 从页面 const _K = '...' 读取，页面换 key 时自动跟随。
+    """
+    key_match = re.search(r"_K\s*=\s*'([^']+)'", html)
+    if not key_match:
+        return []
+    key = key_match.group(1)
+    texts = []
+    for encoded in re.findall(r"xorDecode\('([\d,]+)'", html):
+        try:
+            texts.append("".join(
+                chr(int(n) ^ ord(key[i % len(key)]))
+                for i, n in enumerate(encoded.split(","))
+            ))
+        except (ValueError, OverflowError):
+            continue
+    return texts
+
+
 def collect_libvio():
     _, html = fetch(LIBVIO_SOURCE)
+    # 明文（注释等）+ XOR 解码后的入口域名，取并集
+    haystack = html + "\n" + "\n".join(xor_decoded_texts(html))
     domains = {
-        d for d in domain_tokens(html)
+        d for d in domain_tokens(haystack)
         if ("libvio" in d or "libfabu" in d) and d not in LIBVIO_EXCLUDE
     }
     domains.add("libviogroup.github.io")  # 发布页本身
@@ -112,7 +176,7 @@ def collect_cz():
         m = re.match(r"https?://([^/]+)", final_url)
         if m:
             domains.add(normalize(m.group(1)))
-        domains |= domain_tokens(html)
+        domains |= visible_domain_tokens(html)
     domains -= CZ_EXCLUDE
     if len(errors) == len(CZ_SOURCES):
         raise RuntimeError("厂长资源两个来源都抓取失败: " + "; ".join(errors))
