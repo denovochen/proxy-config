@@ -1,0 +1,48 @@
+name: Update direct rules
+
+# 每天北京时间 09:17 检查 LIBVIO / 厂长资源防失联发布页，
+# 更新 rules/direct.list 的自动维护区块；无变化则不提交。
+on:
+  schedule:
+    - cron: "17 1 * * *" # UTC 01:17 = Asia/Shanghai 09:17
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-direct-rules
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Update auto-maintained blocks
+        id: update
+        continue-on-error: true
+        run: python3 scripts/update_direct_rules.py
+
+      - name: Desensitization check
+        run: python3 scripts/config.py check
+
+      - name: Commit if changed
+        run: |
+          if git diff --quiet -- rules/direct.list; then
+            echo "No changes."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add rules/direct.list
+          git commit -m "chore(rules): auto-update LIBVIO / CZ direct domains"
+          git push
+
+      # 某个来源抓取失败时旧区块已保留、另一区块已提交，这里再把运行标红提醒
+      - name: Fail if a source could not be updated
+        if: steps.update.outcome == 'failure'
+        run: |
+          echo "::error::At least one source failed; its old block was kept."
+          exit 1
