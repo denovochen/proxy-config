@@ -20,6 +20,8 @@
 | `configs/stash.yaml` | Stash 兼容备份模板 |
 | `docs/rulesets-goat-guide.md` | 跨端规则源、GOAT 作者与避坑红线手册 |
 | `scripts/config.py` | 脱敏检查（`check`）与本地配置渲染（`render`），仅依赖 Python 3.9+ 标准库 |
+| `scripts/update_direct_rules.py` | 每日抓取 LIBVIO / 厂长资源防失联发布页，更新 `rules/direct.list` 自动维护区块 |
+| `.github/workflows/update-direct-rules.yml` | GitHub Actions 定时任务（每日北京时间约 09:17），无变化不提交 |
 | `secrets.example.json` | 本地敏感字段的空白样例 |
 | `.local/secrets.json` | 本机真实敏感值（Git 忽略，权限 `600`） |
 | `.local/generated/` | 本地渲染生成的可导入配置文件（Git 忽略，权限 `600`） |
@@ -40,6 +42,7 @@
 
 **规则编写约束**：
 - 仅写标准 classical 规则且不带策略名（如 `DOMAIN-SUFFIX,example.com`、`DOMAIN,foo.example.com`）；如需写 IP，务必追加 `,no-resolve`。
+- **自动维护区块**：`rules/direct.list` 中 `AUTO-MAINTAINED` 标记内的 LIBVIO / 厂长资源域名由 GitHub Actions 每日抓取防失联发布页（libviogroup.github.io、cz01.vip、cz01.tv）自动更新，勿手动编辑；来源抓取失败时保留旧区块。
 - **本机回环**（`localhost`、`*.localhost`、`127.0.0.0/8`、`::1/128`）与 **Tailscale 底层路由**必须保留在各端本地配置中，不放入远程规则，避免依赖外网拉取或被 AI 规则中的 `PROCESS-NAME` 抢占。
 
 ---
