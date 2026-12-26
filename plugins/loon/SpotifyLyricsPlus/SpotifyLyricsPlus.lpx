@@ -1,0 +1,24 @@
+#!name = Spotify Lyrics Plus
+#!desc = Spotify 同步歌词与中文翻译。默认在原文下方显示译文。请关闭其他 Spotify 歌词改写插件。外部取词会查询曲目信息，Google 补译仅发送待译文本。
+#!author = denovochen
+#!version = 1.0.1
+#!date = 2026-12-26
+#!system = iOS,iPadOS
+
+[Argument]
+Display = select,"双语","仅译文","原生翻译","原文",tag=显示方式,desc=双语直接显示在原词下方。原生翻译取决于 Spotify 版本。
+Target = select,"zh-Hans","zh-Hant","en","ja","ko",tag=翻译目标,desc=简体中文、繁体中文、英语、日语或韩语。
+Source = select,"自动","网易云","LRCLIB","QQ音乐","仅Spotify",tag=外部歌词源,desc=自动按网易云、LRCLIB、QQ音乐顺序查找。仅Spotify不向外部歌词源查询。
+PreferSpotify = switch,true,tag=优先保留原词,desc=保留 Spotify 歌词与时间轴。关闭时仅采用匹配的外部版本。
+FillMissing = switch,true,tag=缺词时补全,desc=在 Spotify 已发出歌词请求且确实缺词时尝试补全。
+Google = switch,true,tag=Google 补译,desc=把缺少译文的歌词文字发往 Google 翻译。关闭后仅使用歌词源提供的译文。
+SkipChinese = switch,true,tag=中文歌曲跳过翻译
+Strict = switch,true,tag=严格匹配,desc=核对歌名、歌手、版本、时长。时长误差最多 2 秒，关闭后放宽到 5 秒。
+Cache = switch,true,tag=本机缓存,desc=缓存命中结果，关闭后不读取也不写入。
+Debug = switch,false,tag=诊断日志,desc=仅记录处理阶段、来源、计数与耗时，不记录歌词、歌曲名或凭据。
+
+[Script]
+response if ${url} ~= /^https:\/\/(?:[a-z0-9-]+-spclient|spclient\.wg)\.spotify\.com(?::443)?\/color-lyrics\/v2\/track\/[A-Za-z0-9]{22}(?:\/image\/[^?]*)?\/?(?:\?.*)?$/ then script("SpotifyLyricsPlus.js", {${Display}, ${Target}, ${Source}, ${PreferSpotify}, ${FillMissing}, ${Google}, ${SkipChinese}, ${Strict}, ${Cache}, ${Debug}}) with tag="Spotify Lyrics Plus", requires_body=true, binary_body_mode=true, timeout=10
+
+[MITM]
+hostname = spclient.wg.spotify.com, *-spclient.spotify.com

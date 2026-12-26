@@ -1,0 +1,13 @@
+#!name=Spotify Lyrics Plus
+#!desc=Mac 版 Spotify 双语歌词，原文在上、译文在下。优先使用原词和现成译文，缺词时按需查询外部歌词源，缺译时可选 Google 补译。仅处理歌词响应。
+#!system=mac
+#!version=1.0.2
+#!author=denovochen
+#!arguments=Display:双语,Target:zh-Hans,Source:自动,PreferSpotify:true,FillMissing:true,Google:true,SkipChinese:true,Strict:true,Cache:true,Debug:false
+#!arguments-desc=Display 可选双语、仅译文、原文。Target 可选 zh-Hans、zh-Hant、en、ja、ko。Source 可选自动、网易云、LRCLIB、QQ音乐、仅Spotify。\nPreferSpotify 优先保留原词，FillMissing 缺词补全，Google 发送缺译行给 Google，SkipChinese 跳过中文歌曲，Strict 严格匹配，Cache 本地缓存，Debug 仅记录处理结果。开关使用 true 或 false。
+
+[Script]
+SpotifyLyricsPlus = type=http-response, pattern=^https://(?:[a-z0-9-]+-spclient|spclient\.wg)\.spotify\.com(?::443)?/color-lyrics/v2/track/[a-zA-Z0-9]{22}(?:/image/[^?]*)?/?(?:\?.*)?$, requires-body=true, binary-body-mode=true, max-size=196608, timeout=10, engine=jsc, script-path=https://raw.githubusercontent.com/denovochen/proxy-config/main/plugins/surge/SpotifyLyricsPlus/SpotifyLyricsPlus.js, argument="Display={{{Display}}}&Target={{{Target}}}&Source={{{Source}}}&PreferSpotify={{{PreferSpotify}}}&FillMissing={{{FillMissing}}}&Google={{{Google}}}&SkipChinese={{{SkipChinese}}}&Strict={{{Strict}}}&Cache={{{Cache}}}&Debug={{{Debug}}}"
+
+[MITM]
+hostname = %APPEND% spclient.wg.spotify.com, *-spclient.spotify.com

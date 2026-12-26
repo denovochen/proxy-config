@@ -11,6 +11,7 @@
 
 | 路径 | 用途 |
 | --- | --- |
+| [plugins/](plugins/README.md) | Spotify Lyrics Plus 双语歌词插件、Surge Mac 模块和离线测试 |
 | `rules/direct.list` | 三端共享的个人自定义直连规则（标准 classical 语法，不写策略名） |
 | `rules/proxy.list` | 三端共享的个人自定义强制代理规则（标准 classical 语法，不写策略名） |
 | `configs/surge-mac-native-tailscale.conf` | Surge Mac 6.13+ 模板（方式 B：原生双 Tailscale 并发 + 局域网自动切换） |
@@ -27,6 +28,19 @@
 | `AGENTS.md` | 仓库维护与安全红线约定 |
 
 > 模板中的 `__字段名__` 是渲染占位符，不能直接导入客户端；请始终导入 `.local/generated/` 下渲染后的文件。
+
+---
+
+## Spotify 双语歌词
+
+复制下方对应的 Raw 链接，在 Loon 添加远程插件或在 Surge Mac 安装远程模块。入口已引用对应的 JS，无需替换主配置。安装前请查看[安装步骤、参数和隐私说明](plugins/README.md)。
+
+| 客户端 | 订阅入口 | 显示方式 |
+| --- | --- | --- |
+| Loon iOS / iPadOS | [Spotify Lyrics Plus 1.0.1](https://raw.githubusercontent.com/denovochen/proxy-config/main/plugins/loon/SpotifyLyricsPlus.lpx) | 原文下方显示译文 |
+| Surge Mac | [Spotify Lyrics Plus 1.0.2](https://raw.githubusercontent.com/denovochen/proxy-config/main/plugins/surge/SpotifyLyricsPlus.sgmodule) | 原文和译文独立成行 |
+
+需要脚本和 MITM。默认按需使用外部歌词源与 Google 补译。仅使用 Spotify 自带内容时，请设置 `Source=仅Spotify` 和 `Google=false`。
 
 ---
 
